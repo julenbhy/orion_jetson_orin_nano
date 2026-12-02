@@ -75,6 +75,13 @@ def imagenet_loop(
 ):
 
     seed_everything(42)
+    # torch 2.x runs the backward pass on autograd worker threads; disable that
+    # so that all intercepted CUDA/cuDNN calls happen on this client thread.
+    try:
+        torch.autograd.set_multithreading_enabled(False)
+    except Exception:
+        pass
+    torch.set_num_threads(1)
     print(model_name, batchsize, local_rank, barriers, tid)
     backend_lib = cdll.LoadLibrary(os.path.expanduser('~') + "/orion/src/cuda_capture/libinttemp.so")
     if rps > 0 and input_file=='':

@@ -17,7 +17,7 @@ std::chrono::time_point<std::chrono::high_resolution_clock>* total_client_starts
 bool** client_starts_set;
 vector<vector<float>> client_durations;
 
-int max_sms = 132; // h100
+int max_sms = 8; // jetson orin nano (8 SMs)
 queue<struct func_record>** client_buffers;
 pthread_mutex_t** client_mutexes;
 queue<struct func_record>** buffers;

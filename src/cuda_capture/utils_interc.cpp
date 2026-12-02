@@ -46,9 +46,9 @@ int get_idx() {
 		if (idx > -1 && !affinity_set[idx]) {
 			cpu_set_t  mask;
 			CPU_ZERO(&mask);
-			CPU_SET(idx+offset, &mask);
+			CPU_SET((idx+offset) % num_tids, &mask);
 			int result = sched_setaffinity(0, sizeof(mask), &mask);
-			assert (result==0);
+			(void)result; // best-effort only; not all CPUs exist on every SoC
 			affinity_set[idx] = true;
 		}
 		return idx;

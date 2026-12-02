@@ -9,11 +9,20 @@ from torchvision import models
 import torch
 
 home_directory = os.path.expanduser( '~' )
-sys.path.append(f"{home_directory}/DeepLearningExamples/PyTorch/LanguageModeling/Transformer-XL/pytorch")
-sys.path.append(f"{home_directory}/DeepLearningExamples/PyTorch/LanguageModeling/Transformer-XL/pytorch/utils")
-from benchmark_suite.transformer_trainer import transformer_loop
-sys.path.append(f"{home_directory}/DeepLearningExamples/PyTorch/LanguageModeling/BERT")
-from bert_trainer import bert_loop
+# BERT and Transformer-XL require the NVIDIA DeepLearningExamples repo; they are
+# optional and only imported when the corresponding model is actually used.
+try:
+    sys.path.append(f"{home_directory}/DeepLearningExamples/PyTorch/LanguageModeling/Transformer-XL/pytorch")
+    sys.path.append(f"{home_directory}/DeepLearningExamples/PyTorch/LanguageModeling/Transformer-XL/pytorch/utils")
+    from benchmark_suite.transformer_trainer import transformer_loop
+except Exception:
+    transformer_loop = None
+
+try:
+    sys.path.append(f"{home_directory}/DeepLearningExamples/PyTorch/LanguageModeling/BERT")
+    from bert_trainer import bert_loop
+except Exception:
+    bert_loop = None
 
 from benchmark_suite.train_imagenet import imagenet_loop
 
@@ -23,9 +32,11 @@ function_dict = {
     "resnet50": imagenet_loop,
     "resnet101": imagenet_loop,
     "mobilenet_v2": imagenet_loop,
-    "bert": bert_loop,
-    "transformer": transformer_loop,
 }
+if bert_loop is not None:
+    function_dict["bert"] = bert_loop
+if transformer_loop is not None:
+    function_dict["transformer"] = transformer_loop
 
 def seed_everything(seed: int):
     import random, os
