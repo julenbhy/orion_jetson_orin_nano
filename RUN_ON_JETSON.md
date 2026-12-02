@@ -1,0 +1,174 @@
+# Running Orion on the NVIDIA Jetson Orin Nano
+
+This document describes how to build and run the Orion artifact on an
+**NVIDIA Jetson Orin Nano** (JetPack 7 / CUDA 13 / PyTorch 2.x), and how to
+reproduce **Figures 11, 12 and 13** of the EuroSys'24 paper.
+
+The changes in this fork are *portability-only*: build paths for the system
+cuDNN, the SM count (132 → 8), a best-effort CPU affinity, optional BERT/
+Transformer-XL imports, and disabling torch 2.x autograd worker threads. Orion's
+scheduling algorithm and interceptors are unchanged.
+
+---
+
+## 1. Scope
+
+| Figure | Section | Experiment | Baselines |
+|--------|---------|------------|-----------|
+| 11 | §6.2.3 | Inference–Inference (Apollo trace) | Ideal, Temporal, Streams, MPS, REEF, Orion |
+| 12 | §6.2.3 | Inference–Inference (Poisson) | Ideal, Temporal, Streams, MPS, REEF, Orion |
+| 13 | §6.3 | 1 HP + 4 best-effort clients (Poisson) | Ideal, MPS, REEF, Orion |
+
+* **Models:** ResNet50 and MobileNetV2 (batch 4, inference only). BERT and
+  Transformer-XL require the NVIDIA DeepLearningExamples repo and are not used.
+* **Scale:** 1000 high-priority requests, 3 repetitions (reduced from the
+  paper's 6240/9200 for tractability).
+* **Training:** not exercised (out of scope for this reproduction).
+
+---
+
+## 2. Repo location
+
+The Orion code hardcodes the path `~/orion` (an inherited convention from the
+original repository, which expects to be cloned to `/root/orion` or `~/orion`).
+Clone this repo to `~/orion`, or symlink it:
+
+```bash
+git clone https://github.com/julenbhy/orion_jetson_orin_nano.git ~/orion
+# or, if you cloned it elsewhere:
+ln -s "$(pwd)" ~/orion
+```
+
+All commands below assume the repo is reachable at `~/orion`.
+
+---
+
+## 3. Prerequisites
+
+* Jetson Orin Nano, JetPack 7 (L4T R39.x), CUDA 13.x, cuDNN 9.
+* Python 3.12 with PyTorch 2.x built for aarch64 (the `nvidia` pip wheels bundle
+  cuDNN/cuBLAS, which the interceptor needs in `LD_PRELOAD`).
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install torch torchvision numpy pandas matplotlib pyyaml
+```
+
+> `numpy`, `pandas`, `matplotlib` and `pyyaml` are only needed by the
+> aggregation/plotting scripts.
+
+---
+
+## 4. Build
+
+```bash
+cd orion_jetson_orin_nano
+bash compile.sh
+```
+
+This builds `src/cuda_capture/libinttemp.so` and `src/scheduler/scheduler_eval.so`.
+The `Makefile`s already point at the system cuDNN
+(`/usr/include/aarch64-linux-gnu`, `/usr/lib/aarch64-linux-gnu`).
+
+---
+
+## 5. Quick smoke test
+
+```bash
+python3 jetson/run_experiments.py --smoke
+```
+
+Runs 1 repetition of 30 HP requests per configuration (all 6 baselines across
+Figures 11/12/13). Expect a couple of minutes and no `[FAIL ...]` lines.
+
+To test a subset:
+
+```bash
+python3 jetson/run_experiments.py --smoke --only orion,reef --figures fig11
+```
+
+---
+
+## 6. Full run
+
+```bash
+python3 jetson/run_experiments.py
+```
+
+This runs the whole matrix (Ideal, Orion, MPS, Streams, REEF, Temporal × the 4
+model pairs, plus the 5-client Figure 13), 1000 HP requests × 3 reps. On the
+Orin Nano this takes **~30–45 minutes**. Progress is printed to stdout; raw
+results go under `jetson/results/`.
+
+Options:
+
+```bash
+python3 jetson/run_experiments.py --reps 3 --hp_iters 1000     # defaults
+python3 jetson/run_experiments.py --only mps,reef,orion        # subset of baselines
+python3 jetson/run_experiments.py --figures fig11              # subset of figures
+```
+
+---
+
+## 7. Aggregate and plot
+
+```bash
+python3 jetson/gather_results.py   # prints tables + writes summary_hp_p99.csv
+python3 jetson/plot_figures.py     # writes jetson/figures/fig{11,12,13}.png
+```
+
+---
+
+## 8. Output layout
+
+```
+jetson/
+  results/            # raw per-run JSON (gitignored)
+    <figure>/<baseline>/<be>_<hp>_<run>_{hp,be}.json
+    <figure>/summary_hp_p99.csv
+  figures/            # fig11.png, fig12.png, fig13.png (gitignored)
+  logs/               # per-run logs (gitignored)
+```
+
+---
+
+## 9. Expected results (headline)
+
+HP p99 latency (ms), averaged over the other best-effort model:
+
+**Figure 11 (Apollo):**
+
+| Baseline | ResNet50 HP | MobileNetV2 HP |
+|----------|------------|----------------|
+| Ideal | ~79 | ~27 |
+| Orion | ~81 | ~25 |
+| Streams | ~106 | ~77 |
+| MPS | ~181 | ~82 |
+| REEF | ~199 | ~91 |
+| Temporal | ~151 | ~148 |
+
+**Figure 13 (5 clients, Poisson):**
+
+| Baseline | ResNet50 HP | MobileNetV2 HP |
+|----------|------------|----------------|
+| Ideal | ~8666 | ~188 |
+| Orion | ~9408 | ~234 |
+| REEF | ~74709 | ~73648 |
+| MPS | ~75865 | ~72190 |
+
+Orion keeps the high-priority p99 essentially at ideal; the interference-unaware
+baselines (MPS/REEF/Streams/Temporal) degrade it by 2×–100×.
+
+---
+
+## 10. Caveats
+
+* **Hardware mismatch.** The paper used V100/A100/H100; the Orin Nano is a
+  single 8-SM iGPU. Absolute latencies are not comparable to the paper.
+* **Partial interception on PyTorch 2.x.** Elementwise/pooling kernels are
+  launched through the CUDA driver API and are not intercepted, so those small
+  kernels are not re-ordered by the scheduler.
+* **Request-rate oversubscription (Figures 12/13).** The paper's Poisson rates
+  (50/65 rps) exceed the Orin Nano's inference throughput (~26/69 rps), so the
+  ResNet50 HP is saturated even when running alone.
