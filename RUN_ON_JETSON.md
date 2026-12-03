@@ -36,7 +36,7 @@ Clone this repo to `~/orion`, or symlink it:
 ```bash
 git clone https://github.com/julenbhy/orion_jetson_orin_nano.git ~/orion
 # or, if you cloned it elsewhere:
-ln -s "$(pwd)" ~/orion
+ln -sfn "$(pwd)" ~/orion
 ```
 
 All commands below assume the repo is reachable at `~/orion`.
