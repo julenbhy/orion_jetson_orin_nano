@@ -109,6 +109,28 @@ python3 jetson/run_experiments.py --only mps,reef,orion        # subset of basel
 python3 jetson/run_experiments.py --figures fig11              # subset of figures
 ```
 
+### Replicating the paper's exact scale
+
+The script uses a single `--hp_iters` for all three figures, but the paper used
+a different number of requests per figure:
+
+* **Figure 11 (Apollo trace)** → `6240` high-priority requests
+* **Figures 12 & 13 (Poisson)** → `9200` high-priority requests
+
+To replicate those exact trace lengths, run it in two passes:
+
+```bash
+python3 jetson/run_experiments.py --figures fig11 --hp_iters 6240
+python3 jetson/run_experiments.py --figures fig12,fig13 --hp_iters 9200
+```
+
+> **This takes many hours on the Jetson.** At the paper's scale the background
+> client stays saturated and the interference-unaware baselines (MPS/REEF/
+> Streams/Temporal) slow each HP request dramatically, so a full pass at 6240 /
+> 9200 requests can run for **hours per baseline** (versus the ~30–45 min of the
+> reduced 1000-request default). The `--reps`, `--only` and `--figures` flags can
+> be combined to shrink this (e.g. `--only orion --reps 1`).
+
 ---
 
 ## 7. Aggregate and plot
