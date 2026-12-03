@@ -109,17 +109,6 @@ python3 jetson/run_experiments.py --only mps,reef,orion        # subset of basel
 python3 jetson/run_experiments.py --figures fig11              # subset of figures
 ```
 
-To reproduce the exact experiments reported in "Orion: Interference-aware, 
-Fine-grained GPU Sharing for ML Applications", run the following commands:
-
-```bash
-python3 jetson/run_experiments.py --figures fig11 --hp_iters 6240
-python3 jetson/run_experiments.py --figures fig12,fig13 --hp_iters 9200
-```
-
-Running these experiments may take several hours due to the limited 
-computational capabilities of the NVIDIA Jetson platform.
-
 ### Replicating the paper's exact scale
 
 The script uses a single `--hp_iters` for all three figures, but the paper used
@@ -155,14 +144,36 @@ python3 jetson/plot_figures.py     # writes jetson/figures/fig{11,12,13}.png
 
 ## 8. Output layout
 
+Everything is written **relative to the directory that contains the script**
+(`jetson/`), i.e. `<repo>/jetson/`, regardless of the current working
+directory:
+
 ```
-jetson/
-  results/            # raw per-run JSON (gitignored)
-    <figure>/<baseline>/<be>_<hp>_<run>_{hp,be}.json
-    <figure>/summary_hp_p99.csv
-  figures/            # fig11.png, fig12.png, fig13.png (gitignored)
-  logs/               # per-run logs (gitignored)
+<repo>/jetson/
+  results/                              # raw per-run results
+    <figure>/<baseline>/<be>_<hp>_<run>_hp.json
+    <figure>/<baseline>/<be>_<hp>_<run>_be.json
+    <figure>/summary_hp_p99.csv         # written by gather_results.py
+  figures/                              # written by plot_figures.py
+    fig11.png  fig12.png  fig13.png
+  logs/
+    <figure>/<baseline>/<run_id>.log     # stdout/stderr of each run
+    <figure>/<baseline>/<run_id>.txt     # MPS / Streams runs
+    <figure>/<baseline>/scratch/         # per-client JSON read by the runner
+  configs/_tmp/                          # generated launch configs
+  apollo_trace_<n>.json                  # truncated Apollo trace
 ```
+
+`<figure>` is `fig11`, `fig12` or `fig13`; `<baseline>` is `ideal`, `orion`,
+`mps`, `streams`, `reef` or `temporal`; `<be>`/`<hp>` are `resnet50` or
+`mobilenet_v2` (Figure 13 uses `<be> = 4xresnet50` / `4xmobilenetv2`); `<run>`
+is the repetition index. If the repo is reached through the `~/orion` symlink,
+results land in `~/orion/jetson/results/`, i.e. in the real repo's
+`jetson/results/`.
+
+All of the above are gitignored (`jetson/.gitignore`), so runs never dirty the
+working tree. A run whose `<be>_<hp>_<run>_hp.json` already exists is skipped,
+so re-running the same command resumes instead of overwriting.
 
 ---
 
