@@ -109,6 +109,17 @@ python3 jetson/run_experiments.py --only mps,reef,orion        # subset of basel
 python3 jetson/run_experiments.py --figures fig11              # subset of figures
 ```
 
+To reproduce the exact experiments reported in "Orion: Interference-aware, 
+Fine-grained GPU Sharing for ML Applications", run the following commands:
+
+```bash
+python3 jetson/run_experiments.py --figures fig11 --hp_iters 6240
+python3 jetson/run_experiments.py --figures fig12,fig13 --hp_iters 9200
+```
+
+Running these experiments may take several hours due to the limited 
+computational capabilities of the NVIDIA Jetson platform.
+
 ### Replicating the paper's exact scale
 
 The script uses a single `--hp_iters` for all three figures, but the paper used
