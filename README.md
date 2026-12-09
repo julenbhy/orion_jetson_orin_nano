@@ -7,6 +7,7 @@ Orion is a fine-grained scheduler for interference-free GPU sharing across ML wo
 - [Introduction](#introduction)
 - [Example](#example)
 - [Project Structure](#project-structure)
+- [Jetson Orin Nano reproduction](#jetson-orin-nano-reproduction)
 - [Hardware Requirement](#hardware-requirement)
 - [Hardware Configuration used in the paper](#hardware-configuration-used-in-the-paper)
 - [Installation](#installation)
@@ -42,6 +43,50 @@ Orion expects that each submitted job has a file where all of its operations, al
 |   ├── fig10                     # Scripts to reproduce Figure 10 of the paper
 └── setup                         # Instructions and scripts to install Orion's prerequisites.
 ```
+
+## Jetson Orin Nano reproduction
+
+This fork adds scripts to reproduce Figures 11–13 and to sweep request rates on
+an NVIDIA Jetson Orin Nano (8 SMs). See `RUN_ON_JETSON.md` for full instructions
+and `JETSON_REPORT.md` for the results.
+
+| Script | Purpose |
+|--------|---------|
+| `jetson/run_experiments.py` | Runs the Figure 11/12/13 matrix (all baselines, p50/p75/p95/p99) |
+| `jetson/gather_results.py`  | Aggregates per-run results into per-percentile summaries |
+| `jetson/plot_figures.py`    | Plots per-figure `p{50,75,95,99}.png` |
+| `jetson/run_rps_sweep.py`   | RPS sweep: p99 latency vs request rate / load for every baseline |
+
+```bash
+python3 jetson/run_experiments.py      # full matrix
+python3 jetson/gather_results.py       # summaries + CSVs
+python3 jetson/plot_figures.py         # per-figure plots
+python3 jetson/run_rps_sweep.py        # latency-vs-RPS sweep (plots built-in)
+```
+
+### RPS sweep modes
+
+`jetson/run_rps_sweep.py` sweeps the request rate on the x-axis and plots HP
+p99 (and p50/p75/p95) on the y-axis. It has three modes, one per experiment
+shape, each writing to its own results/plots directory:
+
+| `--mode` | Experiment shape | x-axis | Baselines |
+|----------|------------------|--------|-----------|
+| `poisson` (default) | Fig-12 style: HP + 1 BE (or solo HP) | per-client rate (HP & BE at same rate = 2× total) | Native, Ideal, Orion, Streams, MPS, REEF, Temporal |
+| `apollo` | Fig-11 style: HP follows the Apollo trace | trace speedup (× original rate) | Native, Ideal, Orion, Streams, MPS, REEF, Temporal |
+| `multi_be` | Fig-13 style: 1 HP + 4 BE | per-BE rate (all 4 BE share it) | Orion, MPS, REEF |
+
+```bash
+python3 jetson/run_rps_sweep.py                    # poisson (total load)
+python3 jetson/run_rps_sweep.py --mode apollo      # Apollo trace scaling
+python3 jetson/run_rps_sweep.py --mode multi_be    # 5-client background load
+python3 jetson/run_rps_sweep.py --mode apollo --smoke   # quick test (any mode)
+```
+
+In `poisson` and `apollo`, `Native`/`Ideal` are solo (one HP client, no BE) and
+serve as the plain-PyTorch / harness references; the other baselines add a
+best-effort client. In `multi_be` only the collocation baselines are swept
+(`Native`/`Ideal` have no BE to vary).
 
 ## Hardware Requirements
 Orion currently supports NVIDIA GPUs.
