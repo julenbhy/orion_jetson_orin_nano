@@ -21,7 +21,13 @@ scheduling algorithm and interceptors are unchanged.
 
 * **Models:** ResNet50 and MobileNetV2 (batch 4, inference only). BERT and
   Transformer-XL require the NVIDIA DeepLearningExamples repo and are not used.
-* **Scale:** 1000 high-priority requests, 3 repetitions (reduced from the
+* **Native (extra reference):** plain PyTorch with the same model, batch size and
+  request-arrival schedule, but **without** Orion's interceptor
+  (`libinttemp.so`) or scheduler (`scheduler_eval.so`). It is not a paper
+  baseline; it is included to measure the harness/Orion overhead against
+  unmodified PyTorch. It is the first baseline to run, and `--only native`
+  runs just it.
+* **Scale:** 1000 high-priority requests, 10 repetitions (reduced from the
   paper's 6240/9200 for tractability).
 * **Training:** not exercised (out of scope for this reproduction).
 
@@ -79,8 +85,9 @@ The `Makefile`s already point at the system cuDNN
 python3 jetson/run_experiments.py --smoke
 ```
 
-Runs 1 repetition of 30 HP requests per configuration (all 6 baselines across
-Figures 11/12/13). Expect a couple of minutes and no `[FAIL ...]` lines.
+Runs 1 repetition of 30 HP requests per configuration (all baselines, including
+the extra `native` reference, across Figures 11/12/13). Expect a couple of
+minutes and no `[FAIL ...]` lines.
 
 To test a subset:
 
@@ -96,15 +103,15 @@ python3 jetson/run_experiments.py --smoke --only orion,reef --figures fig11
 python3 jetson/run_experiments.py
 ```
 
-This runs the whole matrix (Ideal, Orion, MPS, Streams, REEF, Temporal × the 4
-model pairs, plus the 5-client Figure 13), 1000 HP requests × 3 reps. On the
-Orin Nano this takes **~30–45 minutes**. Progress is printed to stdout; raw
+This runs the whole matrix (Native, Ideal, Orion, MPS, Streams, REEF, Temporal ×
+the 4 model pairs, plus the 5-client Figure 13), 1000 HP requests × 10 reps. On
+the Orin Nano this takes **~1.5–2.5 hours**. Progress is printed to stdout; raw
 results go under `jetson/results/`.
 
 Options:
 
 ```bash
-python3 jetson/run_experiments.py --reps 3 --hp_iters 1000     # defaults
+python3 jetson/run_experiments.py --reps 10 --hp_iters 1000     # defaults
 python3 jetson/run_experiments.py --only mps,reef,orion        # subset of baselines
 python3 jetson/run_experiments.py --figures fig11              # subset of figures
 ```
@@ -136,8 +143,8 @@ python3 jetson/run_experiments.py --figures fig12,fig13 --hp_iters 9200
 ## 7. Aggregate and plot
 
 ```bash
-python3 jetson/gather_results.py   # prints tables + writes summary_hp_p99.csv
-python3 jetson/plot_figures.py     # writes jetson/figures/fig{11,12,13}.png
+python3 jetson/gather_results.py   # tables + summary_hp_p{50,75,95,99}.csv
+python3 jetson/plot_figures.py     # jetson/figures/fig{11,12,13}/p{50,75,95,99}.png
 ```
 
 ---
@@ -153,9 +160,11 @@ directory:
   results/                              # raw per-run results
     <figure>/<baseline>/<be>_<hp>_<run>_hp.json
     <figure>/<baseline>/<be>_<hp>_<run>_be.json
-    <figure>/summary_hp_p99.csv         # written by gather_results.py
+    <figure>/summary_hp_p{50,75,95,99}.csv   # written by gather_results.py
   figures/                              # written by plot_figures.py
-    fig11.png  fig12.png  fig13.png
+    fig11/p50.png  fig11/p75.png  fig11/p95.png  fig11/p99.png
+    fig12/p50.png  fig12/p75.png  fig12/p95.png  fig12/p99.png
+    fig13/p50.png  fig13/p75.png  fig13/p95.png  fig13/p99.png
   logs/
     <figure>/<baseline>/<run_id>.log     # stdout/stderr of each run
     <figure>/<baseline>/<run_id>.txt     # MPS / Streams runs
@@ -164,8 +173,8 @@ directory:
   apollo_trace_<n>.json                  # truncated Apollo trace
 ```
 
-`<figure>` is `fig11`, `fig12` or `fig13`; `<baseline>` is `ideal`, `orion`,
-`mps`, `streams`, `reef` or `temporal`; `<be>`/`<hp>` are `resnet50` or
+`<figure>` is `fig11`, `fig12` or `fig13`; `<baseline>` is `native`, `ideal`,
+`orion`, `mps`, `streams`, `reef` or `temporal`; `<be>`/`<hp>` are `resnet50` or
 `mobilenet_v2` (Figure 13 uses `<be> = 4xresnet50` / `4xmobilenetv2`); `<run>`
 is the repetition index. If the repo is reached through the `~/orion` symlink,
 results land in `~/orion/jetson/results/`, i.e. in the real repo's

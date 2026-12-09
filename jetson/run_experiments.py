@@ -10,7 +10,7 @@ Scope:
   * Baselines (fig 11/12): Ideal, Temporal, Streams, MPS, REEF, Orion.
   * Baselines (fig 13):     Ideal, MPS, REEF, Orion.
 
-Scale: 1000 high-priority requests, 3 repetitions (configurable via --reps /
+Scale: 1000 high-priority requests, 10 repetitions (configurable via --reps /
 --hp_iters), matching the paper's figures but reduced from 6240/9200 requests.
 
 Raw per-run results are written to <repo>/jetson/results/<figure>/<baseline>/.
@@ -93,6 +93,7 @@ MODEL_PAIRS = [
 
 # Per-baseline scale. Order matters (fast baselines run first).
 BASELINE_SCALE = {
+    "native":   {"figures": ("fig11", "fig12", "fig13")},
     "ideal":    {"figures": ("fig11", "fig12", "fig13")},
     "orion":    {"figures": ("fig11", "fig12", "fig13")},
     "mps":      {"figures": ("fig11", "fig12", "fig13")},
@@ -194,21 +195,29 @@ def write_tmp_cfg(obj, suffix):
 # ----------------------------------------------------------------------------
 # Runners
 # ----------------------------------------------------------------------------
-def _env():
+def _env(native=False):
     e = os.environ.copy()
-    e["LD_PRELOAD"] = LD_PRELOAD
+    if native:
+        # Plain PyTorch: do not preload the Orion interceptor.
+        e.pop("LD_PRELOAD", None)
+    else:
+        e["LD_PRELOAD"] = LD_PRELOAD
     e["PYTHONPATH"] = REPO_ROOT
     return e
 
 
 def run_launch_jobs(baseline, cfg_obj, run_id, log_dir, max_be_duration):
-    algo = {"ideal": "orion", "orion": "orion", "reef": "reef", "temporal": "sequential"}[baseline]
     cfg = write_tmp_cfg(cfg_obj, f"{run_id}.json")
-    cmd = [VENV_PY, LAUNCH_JOBS, "--algo", algo, "--config_file", cfg]
-    if algo == "reef":
-        cmd += ["--reef_depth", str(REEF_DEPTH)]
-    elif baseline == "orion":
-        cmd += ["--orion_max_be_duration", str(max_be_duration)]
+    native = baseline == "native"
+    if native:
+        cmd = [VENV_PY, LAUNCH_JOBS, "--algo", "orion", "--config_file", cfg, "--native"]
+    else:
+        algo = {"ideal": "orion", "orion": "orion", "reef": "reef", "temporal": "sequential"}[baseline]
+        cmd = [VENV_PY, LAUNCH_JOBS, "--algo", algo, "--config_file", cfg]
+        if algo == "reef":
+            cmd += ["--reef_depth", str(REEF_DEPTH)]
+        elif baseline == "orion":
+            cmd += ["--orion_max_be_duration", str(max_be_duration)]
 
     scratch = os.path.join(log_dir, "scratch")
     os.makedirs(scratch, exist_ok=True)
@@ -217,17 +226,17 @@ def run_launch_jobs(baseline, cfg_obj, run_id, log_dir, max_be_duration):
         if os.path.exists(p):
             os.remove(p)
 
-    n_clients = 1 if baseline == "ideal" else len(cfg_obj)
+    n_clients = 1 if baseline in ("ideal", "native") else len(cfg_obj)
     hp_tid = n_clients - 1
 
     with open(os.path.join(log_dir, f"{run_id}.log"), "w") as logf:
-        proc = subprocess.run(cmd, cwd=scratch, env=_env(), stdout=logf, stderr=subprocess.STDOUT)
+        proc = subprocess.run(cmd, cwd=scratch, env=_env(native), stdout=logf, stderr=subprocess.STDOUT)
 
     out = {}
     hp_file = os.path.join(scratch, f"client_{hp_tid}.json")
     if os.path.exists(hp_file):
         out["hp"] = json.load(open(hp_file))
-    if baseline != "ideal":
+    if baseline not in ("ideal", "native"):
         if n_clients == 2:
             bf = os.path.join(scratch, "client_0.json")
             if os.path.exists(bf):
@@ -278,8 +287,21 @@ def save_result(figure, baseline, be, hp, run_id, which, data):
     json.dump(data, open(p, "w"))
 
 
+_REQUIRED_HP_KEYS = ("p50_latency", "p75_latency", "p95_latency", "p99_latency")
+
+
 def done(figure, baseline, be, hp, run_id):
-    return os.path.exists(result_path(figure, baseline, be, hp, run_id, "hp"))
+    path = result_path(figure, baseline, be, hp, run_id, "hp")
+    if not os.path.exists(path):
+        return False
+    try:
+        with open(path) as f:
+            rec = json.load(f)
+    except Exception:
+        return False
+    # Results produced before p75 was recorded are re-run, so a 10-repetition
+    # sweep has a consistent p50/p75/p95/p99 set in every file.
+    return all(k in rec for k in _REQUIRED_HP_KEYS)
 
 
 # ----------------------------------------------------------------------------
@@ -289,18 +311,18 @@ def run_2client_figure(figure, baseline, hp_iters, reps, apollo_full, apollo_100
     log_dir = os.path.join(JETSON_DIR, "logs", figure, baseline)
     os.makedirs(log_dir, exist_ok=True)
 
-    if baseline == "ideal":
+    if baseline in ("ideal", "native"):
         for hp in ("resnet50", "mobilenet_v2"):
             for r in range(reps):
-                if done(figure, "ideal", hp, hp, r):
-                    print(f"[skip] {figure}/ideal/{hp}/{r}", flush=True); continue
-                print(f"[run ] {figure}/ideal/{hp}/{r}", flush=True)
-                rc, out = run_launch_jobs("ideal", json_ideal(figure, hp, hp_iters, apollo_full),
+                if done(figure, baseline, hp, hp, r):
+                    print(f"[skip] {figure}/{baseline}/{hp}/{r}", flush=True); continue
+                print(f"[run ] {figure}/{baseline}/{hp}/{r}", flush=True)
+                rc, out = run_launch_jobs(baseline, json_ideal(figure, hp, hp_iters, apollo_full),
                                           f"{hp}_{r}", log_dir, 0)
                 if rc != 0:
-                    print(f"[FAIL rc={rc}] {figure}/ideal/{hp}/{r}", flush=True); continue
+                    print(f"[FAIL rc={rc}] {figure}/{baseline}/{hp}/{r}", flush=True); continue
                 for w, d in out.items():
-                    save_result(figure, "ideal", hp, hp, r, w, d)
+                    save_result(figure, baseline, hp, hp, r, w, d)
         return
 
     if baseline in ("orion", "reef", "temporal"):
@@ -348,18 +370,18 @@ def run_fig13(baseline, hp_iters, reps, apollo_full, apollo_1000):
     log_dir = os.path.join(JETSON_DIR, "logs", "fig13", baseline)
     os.makedirs(log_dir, exist_ok=True)
 
-    if baseline == "ideal":
+    if baseline in ("ideal", "native"):
         for hp in ("resnet50", "mobilenet_v2"):
             for r in range(reps):
-                if done("fig13", "ideal", hp, hp, r):
-                    print(f"[skip] fig13/ideal/{hp}/{r}", flush=True); continue
-                print(f"[run ] fig13/ideal/{hp}/{r}", flush=True)
-                rc, out = run_launch_jobs("ideal", json_ideal("fig13", hp, hp_iters, apollo_full),
+                if done("fig13", baseline, hp, hp, r):
+                    print(f"[skip] fig13/{baseline}/{hp}/{r}", flush=True); continue
+                print(f"[run ] fig13/{baseline}/{hp}/{r}", flush=True)
+                rc, out = run_launch_jobs(baseline, json_ideal("fig13", hp, hp_iters, apollo_full),
                                           f"{hp}_{r}", log_dir, 0)
                 if rc != 0:
-                    print(f"[FAIL rc={rc}] fig13/ideal/{hp}/{r}", flush=True); continue
+                    print(f"[FAIL rc={rc}] fig13/{baseline}/{hp}/{r}", flush=True); continue
                 for w, d in out.items():
-                    save_result("fig13", "ideal", hp, hp, r, w, d)
+                    save_result("fig13", baseline, hp, hp, r, w, d)
         return
 
     if baseline in ("orion", "reef"):
@@ -403,7 +425,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", type=str, default=None, help="comma-separated baselines")
     ap.add_argument("--figures", type=str, default=None, help="comma-separated (fig11,fig12,fig13)")
-    ap.add_argument("--reps", type=int, default=3)
+    ap.add_argument("--reps", type=int, default=10)
     ap.add_argument("--hp_iters", type=int, default=1000)
     ap.add_argument("--smoke", action="store_true", help="tiny run for testing")
     args = ap.parse_args()
@@ -416,7 +438,7 @@ def main():
     apollo_full = APOLLO_TRACE_FULL
     apollo_1000 = make_truncated_trace(hp_iters)
 
-    order = ["ideal", "orion", "mps", "streams", "reef", "temporal"]
+    order = ["native", "ideal", "orion", "mps", "streams", "reef", "temporal"]
     if args.only:
         wanted = set(args.only.split(","))
         order = [b for b in order if b in wanted]

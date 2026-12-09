@@ -5,23 +5,29 @@ paper's own plotting scripts (artifact_evaluation/fig10/plot_latency.py and
 h100_results/inf_inf_updated/plot_latency.py):
 
   * figsize (14, 8)
-  * grouped bars, width 0.15, align='edge'
+  * grouped bars, 0.15 width for six bars (shrunk if there are more)
   * font size 22 for axis labels/ticks, 20 for the legend
-  * ylabel "Average p99 inference latency (ms)"
+  * ylabel "Average pNN inference latency (ms)"
   * xlabel "High-priority inference job"
-  * legend in the upper-left, single column
+  * legend in the upper-right, single column
   * error bars = standard deviation
   * linear y-axis (as in the paper)
 
-The metric is p99 (the paper reports p99 latency in Figures 11/12/13).
+One directory is produced per figure, with one plot per percentile:
+
+  jetson/figures/fig11/{p50,p75,p95,p99}.png
+  jetson/figures/fig12/{p50,p75,p95,p99}.png
+  jetson/figures/fig13/{p50,p75,p95,p99}.png
 
 Run after `gather_results.py`:
+  python3 jetson/gather_results.py
   python3 jetson/plot_figures.py
-Writes: jetson/figures/fig{11,12,13}.png
 """
 
 import os
+import glob
 import json
+import re
 
 import matplotlib
 matplotlib.use("Agg")
@@ -36,9 +42,12 @@ os.makedirs(OUT, exist_ok=True)
 MODELS = ["resnet50", "mobilenet_v2"]
 MODEL_LABEL = {"resnet50": "ResNet50", "mobilenet_v2": "MobileNetV2"}
 
-# Baseline order follows the paper's convention (Ideal last, Orion before it).
-ORDER_2CLIENT = ["Temporal", "Streams", "MPS", "REEF", "Orion", "Ideal"]
-ORDER_13 = ["MPS", "REEF", "Orion", "Ideal"]
+# Baseline order follows the paper's convention (Ideal last, Orion before it),
+# with the plain-PyTorch reference ("Native") appended as an extra bar.
+ORDER_2CLIENT = ["Temporal", "Streams", "MPS", "REEF", "Orion", "Ideal", "Native"]
+ORDER_13 = ["MPS", "REEF", "Orion", "Ideal", "Native"]
+
+PERCENTILES = (50, 75, 95, 99)
 
 LABEL_FONT_SIZE = 22
 LEGEND_FONT_SIZE = 20
@@ -55,53 +64,66 @@ def load(path):
             return None
 
 
-def p99_of(rec):
+def pct_of(rec, pct):
     if rec is None:
         return None
-    for k in ("p99_latency", "p99-latency-0"):
+    for k in (f"p{pct}_latency", f"p{pct}-latency-0"):
         if k in rec:
             return float(rec[k])
     return None
 
 
-def hp_p99_values(figure, baseline, hp, be, be_tag=None):
-    vals = []
+def rep_files(figure, baseline, hp, be, be_tag=None):
     key = be_tag if be_tag else be
-    for r in range(6):
-        rec = load(os.path.join(RESULTS, figure, baseline, f"{key}_{hp}_{r}_hp.json"))
-        v = p99_of(rec)
+    pattern = os.path.join(RESULTS, figure, baseline, f"{key}_{hp}_*_hp.json")
+
+    def run_index(path):
+        m = re.search(r"_(\d+)_hp\.json$", os.path.basename(path))
+        return int(m.group(1)) if m else 0
+
+    return sorted(glob.glob(pattern), key=run_index)
+
+
+def hp_values(figure, baseline, hp, be, pct, be_tag=None):
+    vals = []
+    for path in rep_files(figure, baseline, hp, be, be_tag):
+        v = pct_of(load(path), pct)
         if v is not None:
             vals.append(v)
     return vals
 
 
-def collect_2client(figure):
+def collect_2client(figure, pct):
     data = {b: {} for b in ORDER_2CLIENT}
     for hp in MODELS:
-        data["Ideal"][hp] = hp_p99_values(figure, "ideal", hp, hp)
+        data["Native"][hp] = hp_values(figure, "native", hp, hp, pct)
+    for hp in MODELS:
+        data["Ideal"][hp] = hp_values(figure, "ideal", hp, hp, pct)
     for b in ["Temporal", "Streams", "MPS", "REEF", "Orion"]:
         for hp in MODELS:
             allv = []
             for be in MODELS:
                 if be == hp:
                     continue
-                allv += hp_p99_values(figure, b.lower(), hp, be)
+                allv += hp_values(figure, b.lower(), hp, be, pct)
             data[b][hp] = allv
     return data
 
 
-def collect_13():
+def collect_13(pct):
     data = {b: {} for b in ORDER_13}
     for hp in MODELS:
-        data["Ideal"][hp] = hp_p99_values("fig13", "ideal", hp, hp)
+        data["Native"][hp] = hp_values("fig13", "native", hp, hp, pct)
+    for hp in MODELS:
+        data["Ideal"][hp] = hp_values("fig13", "ideal", hp, hp, pct)
     for b in ["MPS", "REEF", "Orion"]:
         for hp in MODELS:
             other = "mobilenet_v2" if hp == "resnet50" else "resnet50"
-            data[b][hp] = hp_p99_values("fig13", b.lower(), hp, hp, be_tag=f"4x{other}")
+            data[b][hp] = hp_values("fig13", b.lower(), hp, hp, pct, be_tag=f"4x{other}")
     return data
 
 
-def grouped_bar(data, order, path):
+def grouped_bar(data, order, path, pct):
     order = [b for b in order if any(data[b][hp] for hp in MODELS)]
     n = len(order)
     if n == 0:
@@ -118,20 +140,23 @@ def grouped_bar(data, order, path):
 
     fig, ax = plt.subplots(figsize=(14, 8))
     x = np.arange(len(MODELS))
+    # Keep the paper's 0.15 width for the original 6 bars, but shrink it when an
+    # extra baseline (Native) makes the group wider than the tick spacing.
+    bar_w = min(WIDTH, 0.9 / n)
     for method_id, method in enumerate(order):
-        ax.bar(x + WIDTH * method_id, means[method], WIDTH,
+        ax.bar(x + bar_w * method_id, means[method], bar_w,
                label=method, yerr=errs[method], align="edge")
 
-    x_tick_positions = x + WIDTH * n / 2
+    x_tick_positions = x + bar_w * n / 2
     ax.set_xticks(ticks=x_tick_positions,
                   labels=[MODEL_LABEL[m] for m in MODELS], fontsize=LABEL_FONT_SIZE)
     plt.yticks(fontsize=LABEL_FONT_SIZE)
-    ax.set_ylabel("Average p99 inference latency (ms)", fontsize=LABEL_FONT_SIZE)
+    ax.set_ylabel(f"Average p{pct} inference latency (ms)", fontsize=LABEL_FONT_SIZE)
     ax.set_xlabel("High-priority inference job", fontsize=LABEL_FONT_SIZE)
 
     plt.tight_layout()
     handles, labels = ax.get_legend_handles_labels()
-    plt.legend(handles, labels, loc="upper left", ncol=1, fontsize=LEGEND_FONT_SIZE)
+    plt.legend(handles, labels, loc="upper right", ncol=1, fontsize=LEGEND_FONT_SIZE)
 
     plt.savefig(path, bbox_inches="tight")
     plt.close()
@@ -139,9 +164,18 @@ def grouped_bar(data, order, path):
 
 
 def main():
-    grouped_bar(collect_2client("fig11"), ORDER_2CLIENT, os.path.join(OUT, "fig11.png"))
-    grouped_bar(collect_2client("fig12"), ORDER_2CLIENT, os.path.join(OUT, "fig12.png"))
-    grouped_bar(collect_13(), ORDER_13, os.path.join(OUT, "fig13.png"))
+    for figure in ("fig11", "fig12"):
+        outdir = os.path.join(OUT, figure)
+        os.makedirs(outdir, exist_ok=True)
+        for pct in PERCENTILES:
+            grouped_bar(collect_2client(figure, pct), ORDER_2CLIENT,
+                        os.path.join(outdir, f"p{pct}.png"), pct)
+
+    outdir = os.path.join(OUT, "fig13")
+    os.makedirs(outdir, exist_ok=True)
+    for pct in PERCENTILES:
+        grouped_bar(collect_13(pct), ORDER_13,
+                    os.path.join(outdir, f"p{pct}.png"), pct)
 
 
 if __name__ == "__main__":

@@ -212,11 +212,13 @@ def imagenet_loop(
 
         if not train and len(timings)>0:
             p50 = np.percentile(timings, 50)
+            p75 = np.percentile(timings, 75)
             p95 = np.percentile(timings, 95)
             p99 = np.percentile(timings, 99)
-            print(f"Client {tid} finished! p50: {p50} sec, p95: {p95} sec, p99: {p99} sec")
+            print(f"Client {tid} finished! p50: {p50} sec, p75: {p75} sec, p95: {p95} sec, p99: {p99} sec")
             data = {
                 'p50_latency': p50*1000,
+                'p75_latency': p75*1000,
                 'p95_latency': p95*1000,
                 'p99_latency': p99*1000,
                 'throughput': (batch_idx-10)/total_time

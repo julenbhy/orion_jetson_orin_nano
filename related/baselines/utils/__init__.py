@@ -24,7 +24,7 @@ class DummyDataLoader:
         return itertools.repeat(self.batch)
 
 
-percentile_positions = [50, 95, 99]
+percentile_positions = [50, 75, 95, 99]
 def measure(func, num_requests, num_warm_up_reqs, request_rate, tid, shared_config, stream, sync_info: BasicSyncInfo):
     """
     Invoke the func {num_requests} times with first {num_warm_up_reqs} iterations as warm up.

@@ -115,7 +115,7 @@ e.g. ResNet50+ResNet50, is reported separately and excluded from the average).
 
 The figures in `jetson/figures/` reproduce the paper's plotting style: a 14×8
 grouped bar chart, `width=0.15`, axis-label/tick font size 22, legend in the
-upper-left (font size 20), y-label *"Average p99 inference latency (ms)"*,
+upper-right (font size 20), y-label *"Average p99 inference latency (ms)"*,
 x-label *"High-priority inference job"*, linear y-axis, and no in-figure title.
 Error bars are the standard deviation across repetitions; the paper's error bars
 instead show the spread across the (4–5) collocated models, which cannot be
@@ -210,15 +210,18 @@ inherited convention from the original codebase):
 ```bash
 cd orion_jetson_orin_nano
 bash compile.sh
-python3 jetson/run_experiments.py            # full matrix (~30-45 min)
+python3 jetson/run_experiments.py            # full matrix (default 10 reps, ~1.5-2.5 h)
 python3 jetson/gather_results.py             # tables + summary CSVs
-python3 jetson/plot_figures.py               # jetson/figures/fig{11,12,13}.png
+python3 jetson/plot_figures.py               # jetson/figures/fig{11,12,13}/p{50,75,95,99}.png
 ```
+
+> The script's current default is **10 repetitions**. The results in §6 were
+> collected with an earlier **3-repetition** run.
 
 ## 9. Artifacts produced
 
 * Raw per-run results: `jetson/results/<figure>/<baseline>/*.json`
-* Aggregated summaries: `jetson/results/<figure>/summary_hp_p99.csv`
-* Plots: `jetson/figures/fig11.png`, `fig12.png`, `fig13.png`
+* Aggregated summaries: `jetson/results/<figure>/summary_hp_p{50,75,95,99}.csv`
+* Plots: `jetson/figures/fig11/{p50,p75,p95,p99}.png` (same for `fig12`, `fig13`)
 * Orchestration/helpers: `jetson/run_experiments.py`, `gather_results.py`, `plot_figures.py`
 * Run logs: `jetson/logs/<figure>/<baseline>/`

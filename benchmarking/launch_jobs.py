@@ -24,19 +24,21 @@ try:
 except Exception:
     bert_loop = None
 
-from benchmark_suite.train_imagenet import imagenet_loop
+def _function_dict():
+    """Orion client entry points (imported lazily so --native stays clean)."""
+    from benchmark_suite.train_imagenet import imagenet_loop
 
-from src.scheduler_frontend import PyScheduler
+    functions = {
+        "resnet50": imagenet_loop,
+        "resnet101": imagenet_loop,
+        "mobilenet_v2": imagenet_loop,
+    }
+    if bert_loop is not None:
+        functions["bert"] = bert_loop
+    if transformer_loop is not None:
+        functions["transformer"] = transformer_loop
+    return functions
 
-function_dict = {
-    "resnet50": imagenet_loop,
-    "resnet101": imagenet_loop,
-    "mobilenet_v2": imagenet_loop,
-}
-if bert_loop is not None:
-    function_dict["bert"] = bert_loop
-if transformer_loop is not None:
-    function_dict["transformer"] = transformer_loop
 
 def seed_everything(seed: int):
     import random, os
@@ -49,6 +51,10 @@ def seed_everything(seed: int):
     torch.cuda.manual_seed(seed)
 
 def launch_jobs(config_dict_list, input_args, run_eval):
+
+    from src.scheduler_frontend import PyScheduler
+
+    function_dict = _function_dict()
 
     seed_everything(42)
 
@@ -143,6 +149,8 @@ if __name__ == "__main__":
                         help='If orion is used, and the high priority job is training, this is the kernel id after which the update phase starts')
     parser.add_argument('--orion_hp_limit', type=int, default=1,
                         help='If orion is used, and the high priority job is training, this shows the maximum tolerated training iteration time')
+    parser.add_argument('--native', action='store_true',
+                        help='run the workload in plain PyTorch, without Orion interception or scheduling')
 
     args = parser.parse_args()
 
@@ -152,4 +160,16 @@ if __name__ == "__main__":
     profile = True
     with open(args.config_file) as f:
         config_dict = json.load(f)
-    launch_jobs(config_dict, args, True)
+
+    if args.native:
+        from benchmark_suite.native_loop import native_loop
+        for i, cfg in enumerate(config_dict):
+            model_args = dict(cfg['args'])
+            model_args.update({
+                "num_iters": cfg['num_iters'],
+                "local_rank": 0,
+                "tid": i,
+            })
+            native_loop(**model_args)
+    else:
+        launch_jobs(config_dict, args, True)

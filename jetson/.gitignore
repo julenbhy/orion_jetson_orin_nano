@@ -1,6 +1,0 @@
-# Generated artifacts from jetson/run_experiments.py et al.
-results/
-figures/
-logs/
-configs/
-apollo_trace_*.json

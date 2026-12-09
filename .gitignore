@@ -7,7 +7,7 @@
 *.ncu-rep
 *.nsys-rep
 *.svg
-*.png
+#*.png
 *.json
 .DS_Store
 .idea/
@@ -18,3 +18,7 @@ benchmarking/eval/*
 benchmarking/results/*
 results
 venv/
+
+*.yaml
+*.log
+*.txt
