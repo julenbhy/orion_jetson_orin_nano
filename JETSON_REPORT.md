@@ -298,58 +298,24 @@ throughput ceiling, plain PyTorch (`Native`) can be measurably faster than the
 instrumented `Ideal` path — i.e. the harness overhead is not zero, just small
 relative to the GPU time of the heavier models.
 
-### 6.5 RPS sweep — latency vs offered load (all baselines)
+### 6.5 RPS sweep — latency vs request rate (single HP client, all baselines)
 
 To answer "is the GPU over-provisioned?" we sweep the request rate on the x-axis
-and measure HP **p99** on the y-axis, for every baseline. Axis semantics
-("total load"): `Native`/`Ideal` are solo (one client at Poisson rate `rps`);
-`Orion`/`Streams`/`MPS`/`REEF`/`Temporal` run the HP plus a best-effort client
-(the *other* model) each at `rps`, so their offered load is **2×** the axis
-value. Setup: 500 HP requests, 3 repetitions.
+and measure the HP **p99** (and p50/p75/p95) on the y-axis, for every baseline
+(Native, Ideal, Orion, Streams, MPS, REEF, Temporal, TensorRT), each running a
+**single high-priority client** with no best-effort clients. One panel per model
+(ResNet50, MobileNetV2); setup is 500 HP requests × 3 repetitions, Poisson
+arrivals.
 
-**Figure values** (HP p99 ms, mean over 3 reps):
+Plots are written per percentile: `jetson/figures/rps_sweep/p{50,75,95,99}_vs_rps.png`,
+and the raw data to `jetson/results/rps_sweep/<baseline>/<hp>_<rps>_<rep>.json`
+(`summary.csv` aggregates). The saturation knee of each curve marks that model's
+throughput limit (~26 rps for ResNet50, ~69 rps for MobileNetV2, §2), which is
+exactly the load at which the Figure-12/13 Poisson rates (50/65 rps) become
+oversubscribed.
 
-ResNet50:
-
-| Baseline | 10 rps | 20 rps | 25 rps | 30 rps | 40 rps |
-|----------|--------|--------|--------|--------|--------|
-| Native | 85.9 | 123.3 | 172.1 | 311.1 | 2096.0 |
-| Ideal | 84.8 | 122.8 | 169.5 | 260.9 | 1993.1 |
-| **Orion** | **83.8** | **129.0** | **168.6** | **253.3** | **2392.7** |
-| Streams | 91.4 | 158.5 | 223.1 | 491.6 | 3815.3 |
-| MPS | 148.1 | 325.5 | 906.6 | 3836.3 | 9625.5 |
-| REEF | 103.0 | 290.7 | 742.6 | 4436.5 | 10119.7 |
-| Temporal | 103.9 | 313.1 | 1662.8 | 4615.8 | 8293.3 |
-
-MobileNetV2:
-
-| Baseline | 30 rps | 50 rps | 65 rps | 80 rps | 100 rps |
-|----------|--------|--------|--------|--------|---------|
-| Native | 39.4 | 53.4 | 82.9 | 188.0 | 944.8 |
-| Ideal | 42.7 | 58.8 | 96.4 | 243.5 | 1202.7 |
-| **Orion** | **44.7** | **67.6** | **151.7** | **565.7** | **1639.6** |
-| Streams | 57.7 | 89.3 | 229.6 | 1080.5 | 2196.9 |
-| MPS | 280.3 | 4244.1 | 6467.5 | 7835.4 | 9045.8 |
-| REEF | 258.2 | 4603.5 | 6729.4 | 8050.6 | 9378.8 |
-| Temporal | 4582.4 | 10561.4 | 12697.2 | 14078.1 | 15223.5 |
-
-Observations:
-
-* **The knee matches the measured throughput.** `Native`/`Ideal` are flat until
-  ~20–25 rps for ResNet50 and ~65–80 rps for MobileNetV2, then p99 shoots up.
-  This is exactly the ~26 / ~69 rps capacity measured in §2, so the curve is a
-  textbook latency-vs-load saturation.
-* **Native ≈ Ideal everywhere.** The two solo curves overlap at every point,
-  confirming again that the harness overhead is negligible under load.
-* **Orion protects the HP best under load.** At ResNet50 30 rps (60 rps total),
-  Orion is 253 ms vs Streams 492 ms and MPS/REEF/Temporal 3.8–4.6 s (15–18×).
-  The gap widens monotonically with load.
-* **"Is the GPU over-provisioned?"** Only below the knee. The current Figure-12/13
-  Poisson rates (50/65 rps) already sit at or past the ResNet50 knee (~26 rps),
-  which is why that HP was saturated in §6.2/§6.3. MobileNetV2 at 65 rps sits
-  right on its knee. The sweep is the clean way to locate these limits.
-
-Plots are written per percentile: `jetson/figures/rps_sweep/p{50,75,95,99}_vs_rps.png`.
+(An earlier, more complex multi-tenant version of this sweep was superseded by
+this single-client version.)
 
 ---
 
