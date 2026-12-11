@@ -15,8 +15,8 @@ Usage:
 Outputs:
   jetson/results/rps_sweep/<baseline>/<hp>_<rps>_<rep>.json
   jetson/results/rps_sweep/summary.csv
-  jetson/figures/rps_sweep/p{50,75,95,99}_vs_rps.png            (all baselines)
-  jetson/figures/rps_sweep/p{50,75,95,99}_vs_rps_selected.png   (native, ideal, orion, tensorrt)
+  jetson/figures/rps_sweep/p{50,75,95,99}_vs_rps.png       (linear y-axis)
+  jetson/figures/rps_sweep/p{50,75,95,99}_vs_rps_log.png   (log y-axis)
 """
 
 import argparse
@@ -56,8 +56,6 @@ BASELINE_LABEL = {
     "tensorrt": "TensorRT",
 }
 BASELINES = ["native", "ideal", "orion", "streams", "mps", "reef", "temporal", "tensorrt"]
-# Subset also plotted separately (the schedulers/references vs TensorRT).
-SELECTED_BASELINES = ["native", "ideal", "orion", "tensorrt"]
 MARKERS = {"native": "o", "ideal": "s", "orion": "^", "streams": "v",
            "mps": "<", "reef": ">", "temporal": "d", "tensorrt": "x"}
 
@@ -224,12 +222,13 @@ def write_summary(rows):
     print("saved", path)
 
 
-def plot(curves, baselines, suffix=""):
+def plot(curves, baselines, log_y=False):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
     os.makedirs(OUT, exist_ok=True)
+    suffix = "_log" if log_y else ""
     hp_models = ["resnet50", "mobilenet_v2"]
     for metric in PERCENTILES:
         fig, axes = plt.subplots(1, 2, figsize=(16, 6))
@@ -250,9 +249,14 @@ def plot(curves, baselines, suffix=""):
             ax.set_title(MODEL_LABEL[hp], fontsize=14)
             ax.set_xlabel("Request rate (rps)", fontsize=12)
             ax.set_ylabel(f"{metric} latency (ms)", fontsize=12)
-            ax.grid(True, alpha=0.3)
+            if log_y:
+                ax.set_yscale("log")
+            ax.grid(True, alpha=0.3, which="both")
             ax.legend(fontsize=9)
-        fig.suptitle(f"{metric} latency vs request rate (single HP client)", fontsize=14)
+        title = f"{metric} latency vs request rate (single HP client)"
+        if log_y:
+            title += " [log scale]"
+        fig.suptitle(title, fontsize=14)
         fig.tight_layout()
         path = os.path.join(OUT, f"{metric}_vs_rps{suffix}.png")
         fig.savefig(path, bbox_inches="tight")
@@ -298,10 +302,8 @@ def main():
 
     curves, rows = collect(baselines, models)
     write_summary(rows)
-    plot(curves, baselines)  # all baselines
-    selected = [b for b in SELECTED_BASELINES if b in baselines]
-    if selected:
-        plot(curves, selected, suffix="_selected")  # native, ideal, orion, tensorrt
+    plot(curves, baselines)              # linear y-axis
+    plot(curves, baselines, log_y=True)  # log y-axis
     print("DONE")
 
 

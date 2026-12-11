@@ -12,10 +12,10 @@ thread, autograd multithreading off) so that the comparison isolates the
 interception + scheduling overhead. Override the CPU thread count with the
 NATIVE_TORCH_THREADS environment variable if desired.
 
-Difference in what is measured: the Orion client's `block()` returns once its
-operations have been drained from the software queue, whereas here each request
-ends with torch.cuda.synchronize(), i.e. request arrival -> GPU completion. The
-latter is the honest end-to-end latency and is what a normal application sees.
+Difference in what is measured: each request ends with a busy-wait on a CUDA
+event (like Orion's `block()`), instead of `torch.cuda.synchronize()`, to match
+the scheduler's wait mechanism (no thread yield / wake-up latency). No
+interception or scheduler is involved.
 """
 
 import json
@@ -112,12 +112,21 @@ def native_loop(model_name, batchsize, train, num_iters, rps, uniform,
         total_time = time.time() - start
     else:
         with torch.no_grad():
+            done_event = torch.cuda.Event()
             while batch_idx < num_iters:
                 cur_time = time.time()
                 if cur_time >= next_startup:
                     gpu_data = batch[0].to(local_rank)
                     output = model(gpu_data)
-                    torch.cuda.synchronize()
+                    # We deliberately do not use torch.cuda.synchronize(): the other
+                    # baselines from the paper (ideal/orion) finish each request with
+                    # a busy-wait on a CUDA event (block() -> cudaEventQuery in a
+                    # loop), not with a blocking synchronization. To keep the
+                    # comparison fair, we do the same here: busy-wait on the event
+                    # instead of calling synchronize.
+                    done_event.record()
+                    while not done_event.query():
+                        pass
                     req_time = time.time() - next_startup
                     timings.append(req_time)
                     if batch_idx >= 10:
