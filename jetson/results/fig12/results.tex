@@ -1,0 +1,76 @@
+\begin{table}[htbp]
+  \centering
+  \caption{FIG12 HP p50 latency (ms), avg over other BE model.}
+  \label{tab:fig12_p50}
+  \begin{tabular}{l r r}
+    \hline
+    Baseline & ResNet50 & MobileNetV2 \\
+    \hline
+    Ideal & $4027.73 \pm 20.32$ & $34.52 \pm 0.84$ \\
+    Temporal & $10698.36 \pm 27.63$ & $13087.17 \pm 162.86$ \\
+    Streams & $5908.18 \pm 10.78$ & $127.15 \pm 4.98$ \\
+    MPS & $12211.47 \pm 27.60$ & $6538.77 \pm 31.03$ \\
+    REEF & $12737.72 \pm 143.62$ & $7054.45 \pm 897.06$ \\
+    Orion & $4602.32 \pm 15.68$ & $29.30 \pm 0.46$ \\
+    Native & $3992.86 \pm 14.03$ & $27.87 \pm 1.40$ \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{FIG12 HP p75 latency (ms), avg over other BE model.}
+  \label{tab:fig12_p75}
+  \begin{tabular}{l r r}
+    \hline
+    Baseline & ResNet50 & MobileNetV2 \\
+    \hline
+    Ideal & $6225.98 \pm 30.88$ & $64.62 \pm 1.21$ \\
+    Temporal & $15701.18 \pm 47.75$ & $19330.68 \pm 194.94$ \\
+    Streams & $8424.33 \pm 28.59$ & $304.35 \pm 10.97$ \\
+    MPS & $18435.41 \pm 39.11$ & $9890.03 \pm 44.76$ \\
+    REEF & $18768.92 \pm 259.64$ & $10254.11 \pm 1208.19$ \\
+    Orion & $6450.14 \pm 25.46$ & $46.41 \pm 0.64$ \\
+    Native & $6168.85 \pm 22.06$ & $51.03 \pm 2.64$ \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{FIG12 HP p95 latency (ms), avg over other BE model.}
+  \label{tab:fig12_p95}
+  \begin{tabular}{l r r}
+    \hline
+    Baseline & ResNet50 & MobileNetV2 \\
+    \hline
+    Ideal & $8159.12 \pm 37.12$ & $144.53 \pm 3.68$ \\
+    Temporal & $19874.73 \pm 62.18$ & $24439.58 \pm 200.29$ \\
+    Streams & $10649.45 \pm 42.99$ & $391.81 \pm 13.45$ \\
+    MPS & $23618.12 \pm 49.21$ & $12731.96 \pm 52.85$ \\
+    REEF & $23732.37 \pm 278.25$ & $12883.98 \pm 1226.59$ \\
+    Orion & $8139.53 \pm 33.99$ & $89.94 \pm 1.09$ \\
+    Native & $8087.25 \pm 29.05$ & $114.96 \pm 7.80$ \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{FIG12 HP p99 latency (ms), avg over other BE model.}
+  \label{tab:fig12_p99}
+  \begin{tabular}{l r r}
+    \hline
+    Baseline & ResNet50 & MobileNetV2 \\
+    \hline
+    Ideal & $8683.60 \pm 38.50$ & $186.65 \pm 4.49$ \\
+    Temporal & $20551.16 \pm 63.67$ & $25348.59 \pm 200.97$ \\
+    Streams & $10938.24 \pm 45.43$ & $468.04 \pm 21.07$ \\
+    MPS & $24814.46 \pm 52.81$ & $13418.71 \pm 55.34$ \\
+    REEF & $24569.35 \pm 284.12$ & $13292.15 \pm 1227.20$ \\
+    Orion & $8330.78 \pm 35.74$ & $113.57 \pm 1.72$ \\
+    Native & $8607.86 \pm 30.68$ & $146.33 \pm 10.11$ \\
+    \hline
+  \end{tabular}
+\end{table}
+

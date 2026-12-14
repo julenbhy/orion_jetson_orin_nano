@@ -1,0 +1,68 @@
+\begin{table}[htbp]
+  \centering
+  \caption{HP p50 latency (ms) vs request rate (single HP client).}
+  \label{tab:rps_sweep_p50}
+  \begin{tabular}{l r r r r r r r r r r r r r r}
+    \hline
+    & \multicolumn{7}{c}{ResNet50} & \multicolumn{7}{c}{MobileNetV2} \\
+    Baseline & 5 & 10 & 15 & 20 & 25 & 30 & 40 & 20 & 30 & 40 & 50 & 65 & 80 & 100 \\
+    \hline
+    Native & 29.5 & 29.5 & 29.9 & 38.8 & 51.4 & 82.1 & 1098.0 & 12.5 & 12.5 & 12.7 & 17.3 & 24.5 & 68.8 & 548.2 \\
+    Ideal & 29.4 & 29.5 & 29.9 & 38.4 & 51.8 & 82.9 & 1101.1 & 13.0 & 13.1 & 13.6 & 19.3 & 29.7 & 127.7 & 678.1 \\
+    Orion & 29.4 & 29.5 & 29.8 & 38.9 & 51.6 & 81.8 & 1095.2 & 13.0 & 13.1 & 13.7 & 19.2 & 29.7 & 128.3 & 675.6 \\
+    TensorRT & 5.9 & 5.9 & 5.9 & 5.9 & 5.9 & 6.0 & 5.9 & 3.2 & 3.2 & 3.2 & 3.2 & 3.2 & 3.2 & 3.2 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{HP p75 latency (ms) vs request rate (single HP client).}
+  \label{tab:rps_sweep_p75}
+  \begin{tabular}{l r r r r r r r r r r r r r r}
+    \hline
+    & \multicolumn{7}{c}{ResNet50} & \multicolumn{7}{c}{MobileNetV2} \\
+    Baseline & 5 & 10 & 15 & 20 & 25 & 30 & 40 & 20 & 30 & 40 & 50 & 65 & 80 & 100 \\
+    \hline
+    Native & 29.9 & 35.7 & 48.8 & 61.1 & 90.6 & 135.9 & 1624.4 & 12.9 & 17.6 & 21.4 & 27.4 & 43.3 & 92.5 & 824.5 \\
+    Ideal & 29.8 & 35.3 & 48.9 & 60.5 & 90.9 & 137.1 & 1631.1 & 13.5 & 19.1 & 22.9 & 31.5 & 49.5 & 167.6 & 1049.0 \\
+    Orion & 29.8 & 35.6 & 48.7 & 61.0 & 90.9 & 135.1 & 1621.2 & 13.6 & 19.1 & 23.0 & 31.4 & 49.0 & 167.8 & 1045.7 \\
+    TensorRT & 6.2 & 6.2 & 6.2 & 6.2 & 6.2 & 6.3 & 6.3 & 3.4 & 3.4 & 3.5 & 3.5 & 3.5 & 3.5 & 3.6 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{HP p95 latency (ms) vs request rate (single HP client).}
+  \label{tab:rps_sweep_p95}
+  \begin{tabular}{l r r r r r r r r r r r r r r}
+    \hline
+    & \multicolumn{7}{c}{ResNet50} & \multicolumn{7}{c}{MobileNetV2} \\
+    Baseline & 5 & 10 & 15 & 20 & 25 & 30 & 40 & 20 & 30 & 40 & 50 & 65 & 80 & 100 \\
+    \hline
+    Native & 52.5 & 58.3 & 74.5 & 96.2 & 140.6 & 214.7 & 1762.5 & 23.5 & 27.9 & 32.0 & 41.8 & 69.9 & 168.7 & 903.2 \\
+    Ideal & 52.3 & 57.8 & 74.3 & 95.4 & 141.0 & 217.4 & 1768.7 & 24.6 & 30.2 & 34.8 & 48.0 & 78.7 & 222.5 & 1161.1 \\
+    Orion & 52.3 & 57.9 & 73.8 & 96.2 & 140.6 & 213.4 & 1759.2 & 24.7 & 30.4 & 35.0 & 47.4 & 77.8 & 222.8 & 1157.0 \\
+    TensorRT & 6.4 & 6.6 & 8.1 & 9.0 & 9.5 & 9.9 & 10.4 & 3.7 & 3.9 & 4.4 & 4.6 & 4.9 & 5.1 & 5.3 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{HP p99 latency (ms) vs request rate (single HP client).}
+  \label{tab:rps_sweep_p99}
+  \begin{tabular}{l r r r r r r r r r r r r r r}
+    \hline
+    & \multicolumn{7}{c}{ResNet50} & \multicolumn{7}{c}{MobileNetV2} \\
+    Baseline & 5 & 10 & 15 & 20 & 25 & 30 & 40 & 20 & 30 & 40 & 50 & 65 & 80 & 100 \\
+    \hline
+    Native & 73.5 & 85.1 & 112.3 & 123.1 & 168.4 & 252.4 & 1821.1 & 33.1 & 39.0 & 49.0 & 52.4 & 82.3 & 182.4 & 931.2 \\
+    Ideal & 72.6 & 84.8 & 111.5 & 122.5 & 168.7 & 255.2 & 1827.7 & 35.5 & 42.5 & 52.0 & 58.6 & 96.0 & 239.8 & 1193.4 \\
+    Orion & 72.4 & 84.5 & 111.2 & 123.9 & 168.0 & 250.6 & 1816.8 & 35.3 & 42.3 & 52.2 & 58.4 & 95.2 & 240.3 & 1189.4 \\
+    TensorRT & 8.7 & 9.6 & 10.2 & 10.8 & 12.6 & 13.4 & 14.2 & 4.8 & 5.1 & 5.3 & 5.7 & 6.3 & 6.7 & 7.0 \\
+    \hline
+  \end{tabular}
+\end{table}
+

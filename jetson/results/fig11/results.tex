@@ -1,0 +1,76 @@
+\begin{table}[htbp]
+  \centering
+  \caption{FIG11 HP p50 latency (ms), avg over other BE model.}
+  \label{tab:fig11_p50}
+  \begin{tabular}{l r r}
+    \hline
+    Baseline & ResNet50 & MobileNetV2 \\
+    \hline
+    Ideal & $44.38 \pm 0.23$ & $13.14 \pm 0.05$ \\
+    Temporal & $67.09 \pm 0.92$ & $59.09 \pm 1.40$ \\
+    Streams & $49.81 \pm 0.11$ & $15.63 \pm 0.15$ \\
+    MPS & $84.42 \pm 0.73$ & $43.99 \pm 0.14$ \\
+    REEF & $84.34 \pm 0.65$ & $43.88 \pm 0.22$ \\
+    Orion & $44.48 \pm 0.15$ & $13.72 \pm 0.09$ \\
+    Native & $44.38 \pm 0.23$ & $12.41 \pm 0.07$ \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{FIG11 HP p75 latency (ms), avg over other BE model.}
+  \label{tab:fig11_p75}
+  \begin{tabular}{l r r}
+    \hline
+    Baseline & ResNet50 & MobileNetV2 \\
+    \hline
+    Ideal & $53.76 \pm 0.21$ & $14.26 \pm 0.28$ \\
+    Temporal & $94.76 \pm 1.96$ & $88.10 \pm 3.27$ \\
+    Streams & $62.32 \pm 0.19$ & $17.97 \pm 0.18$ \\
+    MPS & $121.74 \pm 0.56$ & $54.62 \pm 0.23$ \\
+    REEF & $122.62 \pm 0.53$ & $54.54 \pm 0.17$ \\
+    Orion & $54.36 \pm 0.20$ & $14.94 \pm 0.23$ \\
+    Native & $53.77 \pm 0.41$ & $12.83 \pm 0.07$ \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{FIG11 HP p95 latency (ms), avg over other BE model.}
+  \label{tab:fig11_p95}
+  \begin{tabular}{l r r}
+    \hline
+    Baseline & ResNet50 & MobileNetV2 \\
+    \hline
+    Ideal & $77.89 \pm 0.38$ & $22.08 \pm 0.41$ \\
+    Temporal & $134.13 \pm 6.31$ & $128.78 \pm 2.38$ \\
+    Streams & $89.96 \pm 0.37$ & $28.06 \pm 0.28$ \\
+    MPS & $152.25 \pm 0.48$ & $79.08 \pm 0.29$ \\
+    REEF & $154.39 \pm 2.10$ & $78.91 \pm 0.39$ \\
+    Orion & $78.91 \pm 0.33$ & $23.30 \pm 0.46$ \\
+    Native & $77.94 \pm 0.66$ & $20.45 \pm 0.18$ \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{FIG11 HP p99 latency (ms), avg over other BE model.}
+  \label{tab:fig11_p99}
+  \begin{tabular}{l r r}
+    \hline
+    Baseline & ResNet50 & MobileNetV2 \\
+    \hline
+    Ideal & $78.91 \pm 0.54$ & $23.79 \pm 0.38$ \\
+    Temporal & $154.70 \pm 6.01$ & $149.81 \pm 2.28$ \\
+    Streams & $96.31 \pm 0.58$ & $31.58 \pm 0.77$ \\
+    MPS & $177.61 \pm 1.21$ & $81.93 \pm 0.28$ \\
+    REEF & $179.11 \pm 0.80$ & $81.77 \pm 0.38$ \\
+    Orion & $80.59 \pm 0.40$ & $25.29 \pm 0.70$ \\
+    Native & $79.33 \pm 1.82$ & $21.82 \pm 0.21$ \\
+    \hline
+  \end{tabular}
+\end{table}
+

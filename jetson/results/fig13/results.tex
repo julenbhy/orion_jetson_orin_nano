@@ -1,0 +1,68 @@
+\begin{table}[htbp]
+  \centering
+  \caption{FIG13 HP p50 latency (ms), avg over other BE model.}
+  \label{tab:fig13_p50}
+  \begin{tabular}{l r r}
+    \hline
+    Baseline & ResNet50 & MobileNetV2 \\
+    \hline
+    Ideal & $4037.72 \pm 23.51$ & $34.77 \pm 0.89$ \\
+    MPS & $38159.03 \pm 28.64$ & $36827.02 \pm 226.63$ \\
+    REEF & $38587.76 \pm 138.98$ & $37854.08 \pm 120.97$ \\
+    Orion & $6065.83 \pm 131.45$ & $307.60 \pm 51.10$ \\
+    Native & $3989.68 \pm 34.36$ & $27.78 \pm 1.54$ \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{FIG13 HP p75 latency (ms), avg over other BE model.}
+  \label{tab:fig13_p75}
+  \begin{tabular}{l r r}
+    \hline
+    Baseline & ResNet50 & MobileNetV2 \\
+    \hline
+    Ideal & $6242.04 \pm 37.20$ & $65.33 \pm 1.50$ \\
+    MPS & $57337.66 \pm 80.61$ & $55320.84 \pm 357.45$ \\
+    REEF & $56845.39 \pm 174.82$ & $56028.56 \pm 196.94$ \\
+    Orion & $8114.09 \pm 196.38$ & $440.93 \pm 54.65$ \\
+    Native & $6160.24 \pm 47.82$ & $50.57 \pm 2.47$ \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{FIG13 HP p95 latency (ms), avg over other BE model.}
+  \label{tab:fig13_p95}
+  \begin{tabular}{l r r}
+    \hline
+    Baseline & ResNet50 & MobileNetV2 \\
+    \hline
+    Ideal & $8180.59 \pm 48.12$ & $145.79 \pm 4.09$ \\
+    MPS & $72877.32 \pm 85.46$ & $70250.36 \pm 438.07$ \\
+    REEF & $71556.82 \pm 202.00$ & $70695.60 \pm 197.99$ \\
+    Orion & $9929.30 \pm 252.08$ & $556.12 \pm 61.60$ \\
+    Native & $8074.09 \pm 60.26$ & $114.48 \pm 6.55$ \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{FIG13 HP p99 latency (ms), avg over other BE model.}
+  \label{tab:fig13_p99}
+  \begin{tabular}{l r r}
+    \hline
+    Baseline & ResNet50 & MobileNetV2 \\
+    \hline
+    Ideal & $8705.60 \pm 50.14$ & $188.08 \pm 4.67$ \\
+    MPS & $76141.03 \pm 89.16$ & $73362.62 \pm 453.12$ \\
+    REEF & $74566.14 \pm 225.39$ & $73663.05 \pm 191.73$ \\
+    Orion & $10267.65 \pm 252.12$ & $586.23 \pm 60.39$ \\
+    Native & $8594.27 \pm 62.40$ & $145.66 \pm 8.17$ \\
+    \hline
+  \end{tabular}
+\end{table}
+
