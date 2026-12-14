@@ -13,11 +13,12 @@ h100_results/inf_inf_updated/plot_latency.py):
   * error bars = standard deviation
   * linear y-axis (as in the paper)
 
-One directory is produced per figure, with one plot per percentile:
+One directory is produced per figure, with one plot per percentile (latency and
+slowdown vs Native):
 
   jetson/figures/fig11/{p50,p75,p95,p99}.png
-  jetson/figures/fig12/{p50,p75,p95,p99}.png
-  jetson/figures/fig13/{p50,p75,p95,p99}.png
+  jetson/figures/fig11/{slowdown_p50,slowdown_p75,slowdown_p95,slowdown_p99}.png
+  (same for fig12, fig13)
 
 Run after `gather_results.py`:
   python3 jetson/gather_results.py
@@ -163,19 +164,63 @@ def grouped_bar(data, order, path, pct):
     print("saved", path)
 
 
+def slowdown_bar(data, order, path, pct):
+    """Grouped bars of slowdown vs Native (baseline_time / native_time, >1 = slower)."""
+    if "Native" not in data:
+        return
+    native_mean = {hp: np.mean(data["Native"][hp]) for hp in MODELS if data["Native"][hp]}
+    order = [b for b in order if b != "Native" and any(data[b][hp] for hp in MODELS)]
+    n = len(order)
+    if n == 0:
+        return
+
+    means = {b: [] for b in order}
+    for b in order:
+        for hp in MODELS:
+            v = data[b][hp]
+            nm = native_mean.get(hp)
+            means[b].append(np.mean(v) / nm if (v and nm) else 0.0)
+
+    fig, ax = plt.subplots(figsize=(14, 8))
+    x = np.arange(len(MODELS))
+    bar_w = min(WIDTH, 0.9 / n)
+    for method_id, method in enumerate(order):
+        ax.bar(x + bar_w * method_id, means[method], bar_w, label=method, align="edge")
+
+    # Native is the reference (slowdown = 1.0).
+    ax.axhline(1.0, color="gray", linestyle="--", linewidth=1.5)
+
+    x_tick_positions = x + bar_w * n / 2
+    ax.set_xticks(ticks=x_tick_positions,
+                  labels=[MODEL_LABEL[m] for m in MODELS], fontsize=LABEL_FONT_SIZE)
+    plt.yticks(fontsize=LABEL_FONT_SIZE)
+    ax.set_ylabel(f"Slowdown vs Native (p{pct})", fontsize=LABEL_FONT_SIZE)
+    ax.set_xlabel("High-priority inference job", fontsize=LABEL_FONT_SIZE)
+
+    plt.tight_layout()
+    handles, labels = ax.get_legend_handles_labels()
+    plt.legend(handles, labels, loc="upper right", ncol=1, fontsize=LEGEND_FONT_SIZE)
+
+    plt.savefig(path, bbox_inches="tight")
+    plt.close()
+    print("saved", path)
+
+
 def main():
     for figure in ("fig11", "fig12"):
         outdir = os.path.join(OUT, figure)
         os.makedirs(outdir, exist_ok=True)
         for pct in PERCENTILES:
-            grouped_bar(collect_2client(figure, pct), ORDER_2CLIENT,
-                        os.path.join(outdir, f"p{pct}.png"), pct)
+            data = collect_2client(figure, pct)
+            grouped_bar(data, ORDER_2CLIENT, os.path.join(outdir, f"p{pct}.png"), pct)
+            slowdown_bar(data, ORDER_2CLIENT, os.path.join(outdir, f"slowdown_p{pct}.png"), pct)
 
     outdir = os.path.join(OUT, "fig13")
     os.makedirs(outdir, exist_ok=True)
     for pct in PERCENTILES:
-        grouped_bar(collect_13(pct), ORDER_13,
-                    os.path.join(outdir, f"p{pct}.png"), pct)
+        data = collect_13(pct)
+        grouped_bar(data, ORDER_13, os.path.join(outdir, f"p{pct}.png"), pct)
+        slowdown_bar(data, ORDER_13, os.path.join(outdir, f"slowdown_p{pct}.png"), pct)
 
 
 if __name__ == "__main__":

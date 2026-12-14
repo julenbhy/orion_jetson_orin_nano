@@ -15,8 +15,10 @@ Usage:
 Outputs:
   jetson/results/rps_sweep/<baseline>/<hp>_<rps>_<rep>.json
   jetson/results/rps_sweep/summary.csv
-  jetson/figures/rps_sweep/p{50,75,95,99}_vs_rps.png       (linear y-axis)
-  jetson/figures/rps_sweep/p{50,75,95,99}_vs_rps_log.png   (log y-axis)
+  jetson/results/rps_sweep/results.tex                          (LaTeX tables)
+  jetson/figures/rps_sweep/p{50,75,95,99}_vs_rps.png            (linear y-axis)
+  jetson/figures/rps_sweep/p{50,75,95,99}_vs_rps_log.png        (log y-axis)
+  jetson/figures/rps_sweep/slowdown_{50,75,95,99}_vs_rps.png     (slowdown vs native)
 """
 
 import argparse
@@ -264,6 +266,99 @@ def plot(curves, baselines, log_y=False):
         print("saved", path)
 
 
+def slowdown_plot(curves, baselines):
+    """Slowdown of each baseline relative to native (baseline_time / native_time)."""
+    if "native" not in baselines:
+        return
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    os.makedirs(OUT, exist_ok=True)
+    hp_models = ["resnet50", "mobilenet_v2"]
+    for metric in PERCENTILES:
+        fig, axes = plt.subplots(1, 2, figsize=(16, 6))
+        for ax, hp in zip(axes, hp_models):
+            for baseline in baselines:
+                if baseline == "native":
+                    continue
+                native = curves.get("native", {}).get(hp, {}).get(metric, {})
+                data = curves.get(baseline, {}).get(hp, {}).get(metric, {})
+                xs, ys = [], []
+                for x in sorted(data):
+                    if x not in native:
+                        continue
+                    n, b = native[x][0], data[x][0]
+                    if n and b:
+                        xs.append(x)
+                        ys.append(b / n)
+                if xs:
+                    ax.plot(xs, ys, marker=MARKERS[baseline], label=BASELINE_LABEL[baseline])
+            ax.axhline(1.0, color="gray", linestyle="--", linewidth=1, label="native (ref)")
+            ax.set_title(MODEL_LABEL[hp], fontsize=14)
+            ax.set_xlabel("Request rate (rps)", fontsize=12)
+            ax.set_ylabel(f"Slowdown vs native ({metric})", fontsize=12)
+            ax.grid(True, alpha=0.3)
+            ax.legend(fontsize=9)
+        fig.suptitle(f"{metric} slowdown vs native (single HP client)", fontsize=14)
+        fig.tight_layout()
+        path = os.path.join(OUT, f"slowdown_{metric}_vs_rps.png")
+        fig.savefig(path, bbox_inches="tight")
+        plt.close(fig)
+        print("saved", path)
+
+
+def write_latex(curves, baselines):
+    """Write one LaTeX table per percentile (HP latency in ms)."""
+    hp_models = ["resnet50", "mobilenet_v2"]
+    # RPS points present per model (union across baselines).
+    rps_per_hp = {}
+    for hp in hp_models:
+        vals = set()
+        for b in baselines:
+            for metric_data in curves.get(b, {}).get(hp, {}).values():
+                vals.update(metric_data.keys())
+        rps_per_hp[hp] = sorted(vals)
+
+    lines = []
+    for metric in PERCENTILES:
+        r50 = rps_per_hp["resnet50"]
+        mv2 = rps_per_hp["mobilenet_v2"]
+        n50, nv = len(r50), len(mv2)
+        lines.append("\\begin{table}[htbp]")
+        lines.append("  \\centering")
+        lines.append(f"  \\caption{{HP {metric} latency (ms) vs request rate (single HP client).}}")
+        lines.append(f"  \\label{{tab:rps_sweep_{metric}}}")
+        lines.append("  \\begin{tabular}{l" + " r" * n50 + " r" * nv + "}")
+        lines.append("    \\hline")
+        lines.append("    & \\multicolumn{" + str(n50) + "}{c}{ResNet50} & \\multicolumn{" + str(nv) + "}{c}{MobileNetV2} \\\\")
+        hdr = "    Baseline"
+        for x in r50:
+            hdr += f" & {x}"
+        for x in mv2:
+            hdr += f" & {x}"
+        lines.append(hdr + " \\\\")
+        lines.append("    \\hline")
+        for b in baselines:
+            row = "    " + BASELINE_LABEL[b]
+            for hp in hp_models:
+                xs = r50 if hp == "resnet50" else mv2
+                for x in xs:
+                    v = curves.get(b, {}).get(hp, {}).get(metric, {}).get(x)
+                    row += f" & {v[0]:.1f}" if (v and v[0] is not None) else " & "
+            lines.append(row + " \\\\")
+        lines.append("    \\hline")
+        lines.append("  \\end{tabular}")
+        lines.append("\\end{table}")
+        lines.append("")
+
+    os.makedirs(RESULTS, exist_ok=True)
+    path = os.path.join(RESULTS, "results.tex")
+    with open(path, "w") as f:
+        f.write("\n".join(lines) + "\n")
+    print("saved", path)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--baselines", default=",".join(BASELINES))
@@ -304,6 +399,8 @@ def main():
     write_summary(rows)
     plot(curves, baselines)              # linear y-axis
     plot(curves, baselines, log_y=True)  # log y-axis
+    slowdown_plot(curves, baselines)     # slowdown vs native
+    write_latex(curves, baselines)       # LaTeX tables
     print("DONE")
 
 

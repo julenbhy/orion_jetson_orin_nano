@@ -4,7 +4,8 @@ Aggregate raw per-run Orion results into per-(baseline, hp) summaries used by
 figures 11, 12 and 13.
 
 Reads:  jetson/results/<figure>/<baseline>/<be>_<hp>_<run>_{hp,be}.json
-Writes: jetson/results/<figure>/summary_hp_p{50,75,95,99}.csv and prints tables.
+Writes: jetson/results/<figure>/summary_hp_p{50,75,95,99}.csv,
+        jetson/results/<figure>/results.tex, and prints tables.
 
 Run after `run_experiments.py`:
   python3 jetson/gather_results.py
@@ -185,13 +186,47 @@ def print_and_save(figure, agg, order):
         print("saved", csv)
 
 
+def write_latex(figure, agg, order):
+    """Write one LaTeX table per percentile (HP latency in ms, mean +- std)."""
+    lines = []
+    for p in PERCENTILES:
+        lines.append("\\begin{table}[htbp]")
+        lines.append("  \\centering")
+        lines.append(f"  \\caption{{{figure.upper()} HP p{p} latency (ms), avg over other BE model.}}")
+        lines.append(f"  \\label{{tab:{figure}_p{p}}}")
+        lines.append("  \\begin{tabular}{l r r}")
+        lines.append("    \\hline")
+        lines.append("    Baseline & ResNet50 & MobileNetV2 \\\\")
+        lines.append("    \\hline")
+        for baseline in order:
+            vals = []
+            for hp in MODELS:
+                m, s = agg[p][(baseline, hp)]
+                vals.append(f"${m:.2f} \\pm {s:.2f}$" if m is not None else "")
+            lines.append(f"    {baseline} & " + " & ".join(vals) + " \\\\")
+        lines.append("    \\hline")
+        lines.append("  \\end{tabular}")
+        lines.append("\\end{table}")
+        lines.append("")
+
+    path = os.path.join(RESULTS, figure, "results.tex")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write("\n".join(lines) + "\n")
+    print("saved", path)
+
+
 def main():
     for figure in ("fig11", "fig12"):
         print_detail(figure)
-        print_and_save(figure, agg_2client(figure), ORDER_2CLIENT)
+        agg = agg_2client(figure)
+        print_and_save(figure, agg, ORDER_2CLIENT)
+        write_latex(figure, agg, ORDER_2CLIENT)
 
     print(f"\n================ FIG13 (5-client) ================")
-    print_and_save("fig13", agg_13(), ORDER_13)
+    agg13 = agg_13()
+    print_and_save("fig13", agg13, ORDER_13)
+    write_latex("fig13", agg13, ORDER_13)
 
 
 if __name__ == "__main__":
