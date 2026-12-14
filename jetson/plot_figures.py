@@ -52,7 +52,13 @@ PERCENTILES = (50, 75, 95, 99)
 
 LABEL_FONT_SIZE = 22
 LEGEND_FONT_SIZE = 20
+BAR_LABEL_FONT_SIZE = 11
 WIDTH = 0.15
+
+
+def _lat_fmt(v):
+    """Compact label for latency bars (1 decimal, or integer when >= 1000)."""
+    return f"{v:.0f}" if v >= 1000 else f"{v:.1f}"
 
 
 def load(path):
@@ -145,8 +151,9 @@ def grouped_bar(data, order, path, pct):
     # extra baseline (Native) makes the group wider than the tick spacing.
     bar_w = min(WIDTH, 0.9 / n)
     for method_id, method in enumerate(order):
-        ax.bar(x + bar_w * method_id, means[method], bar_w,
-               label=method, yerr=errs[method], align="edge")
+        bars = ax.bar(x + bar_w * method_id, means[method], bar_w,
+                      label=method, yerr=errs[method], align="edge")
+        ax.bar_label(bars, fmt=_lat_fmt, fontsize=BAR_LABEL_FONT_SIZE, padding=2)
 
     x_tick_positions = x + bar_w * n / 2
     ax.set_xticks(ticks=x_tick_positions,
@@ -185,7 +192,8 @@ def slowdown_bar(data, order, path, pct):
     x = np.arange(len(MODELS))
     bar_w = min(WIDTH, 0.9 / n)
     for method_id, method in enumerate(order):
-        ax.bar(x + bar_w * method_id, means[method], bar_w, label=method, align="edge")
+        bars = ax.bar(x + bar_w * method_id, means[method], bar_w, label=method, align="edge")
+        ax.bar_label(bars, fmt="%.2f", fontsize=BAR_LABEL_FONT_SIZE, padding=2)
 
     # Native is the reference (slowdown = 1.0).
     ax.axhline(1.0, color="gray", linestyle="--", linewidth=1.5)
