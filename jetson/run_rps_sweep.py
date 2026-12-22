@@ -68,6 +68,14 @@ RPS_POINTS = {
 }
 RPS_POINTS_SMOKE = {"resnet50": [10, 25], "mobilenet_v2": [40, 65]}
 
+# TensorRT has much more headroom (ResNet50 ~160 rps, MobileNetV2 ~310 rps), so
+# it sweeps the same base rates as the others plus these extra higher ones.
+TENSORRT_EXTRA_RPS = {
+    "resnet50": [60, 80, 100, 120, 150, 180, 220],
+    "mobilenet_v2": [150, 200, 250, 300, 350, 400, 500],
+}
+TENSORRT_EXTRA_RPS_SMOKE = {"resnet50": [80], "mobilenet_v2": [200]}
+
 PERCENTILES = ("p50", "p75", "p95", "p99")
 
 
@@ -371,17 +379,22 @@ def main():
     baselines = args.baselines.split(",")
     models = args.models.split(",")
     reps, hp_iters = args.reps, args.hp_iters
-    points = RPS_POINTS
-    if args.smoke:
+    smoke = args.smoke
+    if smoke:
         global RESULTS, OUT, LOGS
         # Keep smoke artifacts separate so a later full run is not polluted.
         RESULTS = RESULTS + "_smoke"
         OUT = OUT + "_smoke"
         LOGS = LOGS + "_smoke"
         reps, hp_iters = 1, 30
-        points = RPS_POINTS_SMOKE
 
     for baseline in baselines:
+        if baseline == "tensorrt":
+            base = RPS_POINTS_SMOKE if smoke else RPS_POINTS
+            extra = TENSORRT_EXTRA_RPS_SMOKE if smoke else TENSORRT_EXTRA_RPS
+            points = {hp: list(base[hp]) + list(extra[hp]) for hp in base}
+        else:
+            points = RPS_POINTS_SMOKE if smoke else RPS_POINTS
         log_dir = os.path.join(LOGS, baseline)
         os.makedirs(log_dir, exist_ok=True)
         if baseline == "mps":
